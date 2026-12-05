@@ -7,6 +7,20 @@ a build és a deploy. A `study/` és az `assets/` modelljei nem részei.
 Phaser 1,37 MB, Three.js 0,67 MB, játékkód 125 kB minified). A WebGL-kontextus hibát (1. pont) headless Chromiumban
 (SwiftShader) futtatott Playwright szkripttel reprodukáltam. A többi megállapítás kódolvasásból származik, futtatással nem ellenőriztem.
 
+## Állapot (javítva, 2026-12-05)
+
+| # | Megállapítás | Megoldás |
+|---|---|---|
+| 1 | WebGL-kontextus játékmenetenként | `createWorldRenderer()` (`src/world/World.js`): a világ renderer-e page-lifetime (`services.worldRenderer`), a `World` csak használja; a `main.js` méretezi, és `webglcontextlost` esetén „töltsd újra” üzenetet mutat. Ellenőrizve: 20 menet után sem vész el egyik kontextus sem. |
+| 2 | Dashboard oldalállapot | `GameSession.dashboardMemory`; új játékmenet tiszta állapottal indul. |
+| 3 | GPU-takarítás | `Atmosphere.dispose()` (fények, árnyéktérkép), `UnitViews.dropAnimated()` (`uncacheRoot`, kivétel a jelenetből). |
+| 4 | CI | A deploy workflow a build előtt futtatja a `simulate`-et és a `typecheck`-et. |
+| 5 | UI újraépítés | Az infó ablak egyszer épül fel, utána csak `setText`/`setColor`; új épület vagy más sorok esetén épül újra. Az eladás már nem építi újra a dashboard oldalát (az oldalak maguk frissítik az értékeket). |
+| 6 | Két eseményrendszer | `src/sim/events.js`: név szerinti `Emitter`, ismeretlen névre hibát dob; `SIM_EVENTS` felsorolva. |
+| 7 | Rétegek közti szivárgás | `world.hideGhost()`/`hasGhost`; `Unit.slug`, `sim.unitsOf()`, `sim.unlockedList()`; a session nem hív hangot (`menu`/`placed` események, a `GameScene` fordítja hanggá). |
+| 8 | Típusellenőrzés | `@ts-check` a `world/`, `fx/`, `cards/`, `assets/`, `audio/` modulokban és a `strings.js`-ben; `@types/three` fejlesztői függőség. A scene-ek és a `ui/` még nincsenek bevonva; a `strict`/`strictNullChecks` nincs bekapcsolva (globális kapcsoló, külön feladat). |
+| 9 | Apróságok | Gyorsítótárazott szövegcsoportok; a `step()` csoportjai és összegei a `relink()`-ben készülnek; a `migrateState` másolaton dolgozik, típusellenőriz, a sérült elemeket eldobja; a nevek és hatásszövegek csak a `texts.js`-ben vannak; a `simulate.js`-ben mentési és eseményteszt. |
+
 ## Összkép
 
 Az alapszerkezet jó, és a spec szabályainak megfelelő:
